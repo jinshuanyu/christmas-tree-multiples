@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>聖誕樹乘法遊戲 (Christmas Math Tree)</title>
+    <title>聖誕樹數學遊戲 (Christmas Math Tree)</title>
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,6 +50,44 @@
             90%, 100% { transform: rotate(0deg); }
         }
         
+        /* 答錯提示：圓球變紅並左右晃 */
+        @keyframes wrongShake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .zone-wrong {
+            animation: wrongShake 0.5s ease-in-out;
+            background-color: #dc2626 !important;
+            transition: none !important;
+        }
+
+        /* 選單內容比螢幕高時可以捲動；放得下時維持垂直置中 */
+        #screen-menu {
+            justify-content: flex-start;
+            overflow-y: auto;
+        }
+        #screen-menu::before, #screen-menu::after {
+            content: '';
+            margin: auto;
+        }
+        #screen-menu > * { flex-shrink: 0; }
+
+        /* 乘法 / 加減法 切換按鈕 */
+        .mode-tab {
+            flex: 1;
+            padding: 0.6rem 0.5rem;
+            border-radius: 9999px;
+            font-weight: 700;
+            font-size: 1.05rem;
+            color: #cbd5e1;
+            transition: background-color 0.2s, color 0.2s;
+        }
+        .mode-tab[aria-pressed="true"] {
+            background-color: #16a34a;
+            color: #fff;
+        }
+
         .animate-bounce-short { animation: bounceShort 0.5s ease-in-out; }
         .animate-spin-slow { animation: spinSlow 3s linear infinite; }
         .animate-rotate-phone { animation: rotatePhone 2s ease-in-out infinite; }
@@ -189,23 +227,28 @@
 
         <div id="snow-container" class="absolute inset-0 pointer-events-none z-50"></div>
 
-        <div class="absolute top-2 left-4 right-4 flex justify-between items-center z-50 h-10">
-            <button id="btn-back" class="hidden p-2 bg-white/10 rounded-full hover:bg-white/20 backdrop-blur-sm transition">
+        <div class="absolute top-2 left-4 right-4 flex justify-between items-center z-50 h-10 pointer-events-none">
+            <button id="btn-back" class="pointer-events-auto hidden p-2 bg-white/10 rounded-full hover:bg-white/20 backdrop-blur-sm transition">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
             </button>
             <div class="flex-1"></div>
-            <button id="btn-sound" class="p-2 bg-white/10 rounded-full hover:bg-white/20 backdrop-blur-sm transition">
+            <button id="btn-sound" class="pointer-events-auto p-2 bg-white/10 rounded-full hover:bg-white/20 backdrop-blur-sm transition">
                 <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
                 <svg id="icon-sound-off" class="hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
             </button>
         </div>
 
         <div id="screen-menu" class="absolute inset-0 z-40 flex flex-col items-center justify-center p-6 transition-opacity duration-300">
-            <h1 class="text-3xl md:text-4xl font-bold mb-2 text-green-400 drop-shadow-lg font-serif text-center" style="font-family: 'Noto Sans TC', sans-serif;">聖誕樹乘法遊戲</h1>
-            <p class="text-base text-slate-300 mb-8 text-center">拖曳正確答案裝飾聖誕樹！</p>
+            <h1 class="text-3xl md:text-4xl font-bold mb-2 text-green-400 drop-shadow-lg font-serif text-center" style="font-family: 'Noto Sans TC', sans-serif;">聖誕樹數學遊戲</h1>
+            <p class="text-base text-slate-300 mb-5 text-center">拖曳正確答案裝飾聖誕樹！</p>
+            
+            <div class="flex gap-1 w-full max-w-md mb-4 p-1 rounded-full bg-slate-800/80 border border-slate-700">
+                <button id="tab-mul" type="button" class="mode-tab" aria-pressed="true">× 乘法</button>
+                <button id="tab-addsub" type="button" class="mode-tab" aria-pressed="false">＋− 加減法</button>
+            </div>
             
             <div class="bg-slate-800/80 backdrop-blur-md rounded-2xl p-6 shadow-2xl border border-slate-700 w-full max-w-md">
-                <h2 class="text-lg font-semibold mb-4 text-center">選擇乘法表</h2>
+                <h2 id="menu-subtitle" class="text-lg font-semibold mb-4 text-center">選擇乘法表</h2>
                 <div id="level-grid" class="grid grid-cols-3 gap-3">
                     </div>
             </div>
@@ -291,11 +334,12 @@
             </div>
             <p class="text-2xl text-green-300 mb-4">聖誕樹好漂亮！</p>
             <h2 class="text-5xl font-bold text-white mb-8">聖誕快樂！</h2>
-            <button id="btn-replay" class="bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-16 rounded-full text-lg shadow-xl flex items-center gap-3 transition-transform hover:scale-105 mb-8">
+            <button id="btn-replay" class="bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-16 rounded-full text-lg shadow-xl flex items-center gap-3 transition-transform hover:scale-105 mb-4">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
                 再玩一次
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
             </button>
+            <button id="btn-win-menu" class="bg-white/10 hover:bg-white/20 text-white font-bold py-2 px-10 rounded-full text-base transition mb-8">回選單</button>
             <footer class="text-center text-sm text-slate-400">
                 <div class="mt-2 text-xs text-slate-500">
                     © 2025 Christina Yu. All rights reserved.
@@ -309,7 +353,7 @@
         </div>
 
     </div> <script>
-        const state = { screen: 'menu', level: null, questions: [], answers: [], soundEnabled: true, dragItem: null, dragGhost: null, musicPlaying: false };
+        const state = { screen: 'menu', mode: 'mul', level: null, winTimer: null, dragTouchId: null, questions: [], answers: [], soundEnabled: true, dragItem: null, dragGhost: null, musicPlaying: false };
         const colorPalette = [
             { name: 'red', bg: 'bg-gradient-to-br from-red-500 to-red-700 border-red-400', lit: 'bg-gradient-to-br from-red-400 to-red-600 shadow-[0_0_20px_rgba(248,113,113,0.9)]' },
             { name: 'orange', bg: 'bg-gradient-to-br from-orange-500 to-orange-700 border-orange-400', lit: 'bg-gradient-to-br from-orange-400 to-orange-600 shadow-[0_0_20px_rgba(251,146,60,0.9)]' },
@@ -370,6 +414,28 @@
             clearTimeout(bgmInterval);
         }
 
+        // 切到別的 App / 分頁時暫停音樂，回來再繼續
+        let pausedByHide = false;
+        function handleVisibilityChange() {
+            if (document.hidden) {
+                if (!state.musicPlaying) return;
+                pausedByHide = true;
+                stopMusic();
+                audioCtx.suspend();
+            } else if (pausedByHide) {
+                pausedByHide = false;
+                audioCtx.resume().then(() => {
+                    if (!document.hidden && state.soundEnabled) startMusic();
+                }).catch(() => {});
+                // 有些手機要再點一下畫面才准播放聲音
+                document.body.addEventListener('click', startMusicOnTap, { once: true });
+            }
+        }
+
+        function startMusicOnTap() {
+            if (state.soundEnabled && !state.musicPlaying) startMusic();
+        }
+
         function toggleSound() {
             state.soundEnabled = !state.soundEnabled;
             document.getElementById('icon-sound-on').style.display = state.soundEnabled ? 'block' : 'none';
@@ -423,10 +489,12 @@
             createMenu();
             document.getElementById('btn-sound').addEventListener('click', toggleSound);
             document.getElementById('btn-back').addEventListener('click', showMenu);
-            document.getElementById('btn-replay').addEventListener('click', showMenu);
-            document.body.addEventListener('click', () => {
-                if(state.soundEnabled && !state.musicPlaying) startMusic();
-            }, { once: true });
+            document.getElementById('btn-replay').addEventListener('click', () => startGame(state.level));
+            document.getElementById('btn-win-menu').addEventListener('click', showMenu);
+            document.getElementById('tab-mul').addEventListener('click', () => setMode('mul'));
+            document.getElementById('tab-addsub').addEventListener('click', () => setMode('addsub'));
+            document.body.addEventListener('click', startMusicOnTap, { once: true });
+            document.addEventListener('visibilitychange', handleVisibilityChange);
         }
 
         function createSnow() {
@@ -438,14 +506,69 @@
                 flake.style.left = Math.random() * 100 + '%';
                 flake.style.fontSize = (Math.random() * 20 + 10) + 'px';
                 flake.style.animationDuration = (Math.random() * 10 + 10) + 's';
-                flake.style.animationDelay = (Math.random() * 10) + 's';
+                flake.style.animationDelay = -(Math.random() * 20) + 's'; // 負值：一開始就散佈在畫面各處
                 container.appendChild(flake);
             }
+        }
+
+        function setMode(mode) {
+            state.mode = mode;
+            document.getElementById('tab-mul').setAttribute('aria-pressed', mode === 'mul');
+            document.getElementById('tab-addsub').setAttribute('aria-pressed', mode === 'addsub');
+            document.getElementById('menu-subtitle').innerText = mode === 'mul' ? '選擇乘法表' : '選擇難度';
+            if (mode === 'mul') createMenu(); else createAddSubMenu();
+        }
+
+        // --- 加減法：四個難度 ---
+        // test(a, b) 決定這組數字屬不屬於這個難度；減法是 a − b
+        const addSubTiers = [
+            { label: ['10 以內'], name: '10 以內', min: 1, max: 10,
+              add: (a, b) => a + b <= 10,
+              sub: (a, b) => a > b },
+            { label: ['20 以內', '進／退位'], name: '20 以內', min: 2, max: 18,
+              add: (a, b) => a <= 9 && b <= 9 && a + b > 10,
+              sub: (a, b) => a > 10 && b <= 9 && a % 10 < b },
+            { label: ['兩位數', '不進退位'], name: '兩位數不進退位', min: 11, max: 99,
+              add: (a, b) => a % 10 + b % 10 < 10 && a + b < 100,
+              sub: (a, b) => a > b && a % 10 >= b % 10 },
+            { label: ['兩位數', '進／退位'], name: '兩位數進退位', min: 11, max: 99,
+              add: (a, b) => a % 10 + b % 10 >= 10 && a + b <= 100,
+              sub: (a, b) => a > b && a % 10 < b % 10 }
+        ];
+        const addSubOps = [
+            { key: 'add', label: '加法' }, { key: 'sub', label: '減法' }, { key: 'both', label: '混合' }
+        ];
+
+        function createAddSubMenu() {
+            const grid = document.getElementById('level-grid');
+            grid.innerHTML = '';
+            grid.style.gridTemplateColumns = 'auto 1fr 1fr 1fr';
+            addSubTiers.forEach((tier, tierIdx) => {
+                const label = document.createElement('div');
+                label.className = "flex flex-col justify-center text-sm font-bold text-slate-200 leading-tight whitespace-nowrap";
+                label.innerHTML = tier.label.map(t => `<span>${t}</span>`).join('');
+                grid.appendChild(label);
+                addSubOps.forEach(op => {
+                    const btn = document.createElement('button');
+                    btn.className = "bg-red-600 hover:bg-red-500 active:scale-95 transition-all text-white font-bold py-3 px-1 rounded-xl shadow-lg text-lg border-b-4 border-red-800 whitespace-nowrap";
+                    btn.innerText = op.label;
+                    btn.setAttribute('aria-label', tier.name + op.label);
+                    btn.onclick = () => startGame({ tier: tierIdx, op: op.key });
+                    grid.appendChild(btn);
+                });
+            });
+            const mixBtn = document.createElement('button');
+            mixBtn.className = "bg-green-600 hover:bg-green-500 active:scale-95 transition-all text-white font-bold py-3 px-4 rounded-xl shadow-lg text-xl border-b-4 border-green-800 flex items-center justify-center gap-2 mt-2";
+            mixBtn.style.gridColumn = '1 / -1';
+            mixBtn.innerHTML = `綜合挑戰`;
+            mixBtn.onclick = () => startGame({ tier: 'all', op: 'both' });
+            grid.appendChild(mixBtn);
         }
 
         function createMenu() {
             const grid = document.getElementById('level-grid');
             grid.innerHTML = '';
+            grid.style.gridTemplateColumns = '';
             [2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(num => {
                 const btn = document.createElement('button');
                 btn.className = "bg-red-600 hover:bg-red-500 active:scale-95 transition-all text-white font-bold py-3 px-4 rounded-xl shadow-lg text-xl border-b-4 border-red-800";
@@ -461,6 +584,8 @@
         }
 
         function switchScreen(screenName) {
+            clearTimeout(state.winTimer); // 離開遊戲後，勝利畫面不可以再跳出來
+            if (isDragging) endDrag(false);
             state.screen = screenName;
             document.getElementById('screen-menu').classList.add('hidden');
             document.getElementById('screen-game').classList.add('hidden');
@@ -475,10 +600,67 @@
 
         function showMenu() { switchScreen('menu'); }
 
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // 列出某個難度所有可以出的題目
+        function buildAddSubPool(tierIdx, op) {
+            const tier = addSubTiers[tierIdx];
+            const pool = [];
+            for (let a = tier.min; a <= tier.max; a++) {
+                for (let b = tier.min; b <= tier.max; b++) {
+                    if (!tier[op](a, b)) continue;
+                    pool.push({ n1: a, n2: b, sym: op === 'add' ? '+' : '−', ans: op === 'add' ? a + b : a - b });
+                }
+            }
+            return shuffle(pool);
+        }
+
+        function pickAddSubQuestions(level) {
+            // plan：要出哪些題，每一項是 [難度, 加或減]
+            const plan = [];
+            if (level.tier === 'all') {
+                addSubTiers.forEach((_, i) => plan.push([i, 'add'], [i, 'sub']));
+                ['add', 'sub'].forEach(op => plan.push([Math.floor(Math.random() * addSubTiers.length), op]));
+            } else {
+                for (let i = 0; i < 10; i++) {
+                    plan.push([level.tier, level.op === 'both' ? (i % 2 ? 'sub' : 'add') : level.op]);
+                }
+            }
+            const pools = {};
+            const usedPairs = new Set();
+            const ansCount = {};
+            const picked = plan.map(([tierIdx, op]) => {
+                const key = tierIdx + op;
+                if (!pools[key]) pools[key] = buildAddSubPool(tierIdx, op);
+                // 3+5 和 5+3 不會同時出現；同一個答案最多兩題
+                const pairOf = q => op + Math.min(q.n1, q.n2) + '-' + Math.max(q.n1, q.n2);
+                const q = pools[key].find(q => !usedPairs.has(pairOf(q)) && (ansCount[q.ans] || 0) < 2);
+                usedPairs.add(pairOf(q));
+                ansCount[q.ans] = (ansCount[q.ans] || 0) + 1;
+                return q;
+            });
+            return shuffle(picked);
+        }
+
+        function getLevelName(level) {
+            if (level === 'mixed') return '綜合挑戰';
+            if (typeof level === 'number') return level + ' 的乘法表';
+            if (level.tier === 'all') return '加減法綜合挑戰';
+            return addSubTiers[level.tier].name + '・' + addSubOps.find(o => o.key === level.op).label;
+        }
+
         function startGame(level) {
             state.level = level;
             let selectedQuestions = [];
-            if (level === 'mixed') {
+            if (typeof level === 'object') {
+                selectedQuestions = pickAddSubQuestions(level);
+            } else if (level === 'mixed') {
                 const tables = [2, 3, 4, 5, 6, 7, 8, 9];
                 let used = new Set();
                 tables.forEach(t => {
@@ -503,7 +685,7 @@
             }
             const positions = [...optimalPositions].sort(() => Math.random() - 0.5);
             state.questions = selectedQuestions.map((q, idx) => ({
-                id: `q-${idx}`, n1: q.n1, n2: q.n2, ans: q.n1 * q.n2,
+                id: `q-${idx}`, n1: q.n1, n2: q.n2, sym: q.sym || '×', ans: q.sym ? q.ans : q.n1 * q.n2,
                 solved: false, x: positions[idx].x, y: positions[idx].y, solvedColorObj: null 
             }));
             let colorAssignments = [];
@@ -517,7 +699,7 @@
         }
 
         function renderLevel() {
-            document.getElementById('level-display').innerText = state.level === 'mixed' ? '綜合挑戰' : state.level + ' 的乘法表';
+            document.getElementById('level-display').innerText = getLevelName(state.level);
             const dropContainer = document.getElementById('drop-zones');
             dropContainer.innerHTML = '';
             state.questions.forEach(q => {
@@ -536,7 +718,7 @@
             zoneElement.className = `absolute transform -translate-x-1/2 -translate-y-1/2 transition-all duration-500 ${isSolved ? 'scale-100 z-10' : 'scale-100 z-0'}`;
             const baseClasses = "w-10 h-10 md:w-10 md:h-10 rounded-full flex items-center justify-center transition-colors duration-500 relative";
             let solvedClasses = "bg-slate-800/80"; 
-            let content = `<span class="text-xs font-bold text-white whitespace-nowrap">${questionData.n1}×${questionData.n2}</span>`;
+            let content = `<span class="text-xs font-bold text-white whitespace-nowrap">${questionData.n1}${questionData.sym}${questionData.n2}</span>`;
             if (isSolved) {
                 if (questionData.solvedColorObj) {
                     solvedClasses = `text-white ${questionData.solvedColorObj.lit}`;
@@ -586,12 +768,20 @@
         }
 
         let isDragging = false;
+        // 只認開始拖曳的那根手指；其他手指的事件回傳 null
+        function getDragPoint(e) {
+            if (!e.changedTouches) return e;
+            return [...e.changedTouches].find(t => t.identifier === state.dragTouchId) || null;
+        }
+
         function handleDragStart(e, data, originalElement) {
             if (isDragging) return;
             isDragging = true;
+            state.dragTouchId = e.changedTouches ? e.changedTouches[0].identifier : null;
             if (e.type === 'mousedown') e.preventDefault();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const point = getDragPoint(e);
+            const clientX = point.clientX;
+            const clientY = point.clientY;
             const ghost = document.createElement('div');
             ghost.className = `fixed rounded-full flex items-center justify-center text-white font-bold border-2 ${data.colorObj.bg} shadow-lg`;
             ghost.style.left = clientX + 'px'; ghost.style.top = clientY + 'px';
@@ -618,27 +808,21 @@
         function handleDragMove(e) {
             if (!state.dragGhost || !isDragging) return;
             if (e.type === 'touchmove') e.preventDefault();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-            state.dragGhost.style.left = clientX + 'px'; state.dragGhost.style.top = clientY + 'px';
+            const point = getDragPoint(e);
+            if (!point) return;
+            state.dragGhost.style.left = point.clientX + 'px'; state.dragGhost.style.top = point.clientY + 'px';
         }
 
         function handleDragEnd(e) {
             if (!state.dragGhost || !isDragging) return;
-            isDragging = false;
-            document.body.style.overflow = ''; 
-            document.removeEventListener('mousemove', handleDragMove);
-            document.removeEventListener('mouseup', handleDragEnd);
-            document.removeEventListener('touchmove', handleDragMove);
-            document.removeEventListener('touchend', handleDragEnd);
-            document.removeEventListener('touchcancel', handleDragEnd);
-            let clientX, clientY;
-            if (e.changedTouches && e.changedTouches.length > 0) {
-                clientX = e.changedTouches[0].clientX; clientY = e.changedTouches[0].clientY;
-            } else {
-                const rect = state.dragGhost.getBoundingClientRect();
-                clientX = rect.left + rect.width / 2; clientY = rect.top + rect.height / 2;
-            }
+            const point = getDragPoint(e);
+            if (!point) return; // 別的手指放開，不影響正在拖的球
+            const success = e.type !== 'touchcancel' && tryDrop(point.clientX, point.clientY);
+            endDrag(success);
+        }
+
+        // 放下時檢查答案，答對回傳 true
+        function tryDrop(clientX, clientY) {
             const elemBelow = document.elementFromPoint(clientX, clientY);
             const dropZone = elemBelow ? elemBelow.closest('[data-qid]') : null;
             let success = false;
@@ -651,12 +835,33 @@
                         handleSuccess(question, dropZone);
                     } else {
                         playSound('error');
+                        showWrong(dropZone);
                     }
                 }
             }
+            return success;
+        }
+
+        function showWrong(dropZoneElement) {
+            const ball = dropZoneElement.firstElementChild;
+            ball.classList.remove('zone-wrong');
+            void ball.offsetWidth; // 連續答錯時讓動畫重新播放
+            ball.classList.add('zone-wrong');
+            ball.addEventListener('animationend', () => ball.classList.remove('zone-wrong'), { once: true });
+        }
+
+        // 結束拖曳並清掉拖曳用的暫時元件
+        function endDrag(success) {
+            isDragging = false;
+            document.body.style.overflow = ''; 
+            document.removeEventListener('mousemove', handleDragMove);
+            document.removeEventListener('mouseup', handleDragEnd);
+            document.removeEventListener('touchmove', handleDragMove);
+            document.removeEventListener('touchend', handleDragEnd);
+            document.removeEventListener('touchcancel', handleDragEnd);
             state.dragGhost.remove();
             if (!success) state.dragItem.element.style.opacity = '1';
-            state.dragGhost = null; state.dragItem = null;
+            state.dragGhost = null; state.dragItem = null; state.dragTouchId = null;
         }
 
         function handleSuccess(question, dropZoneElement) {
@@ -667,7 +872,7 @@
             if (ansObj) ansObj.matched = true;
             updateZoneVisuals(dropZoneElement, question);
             renderTray(); 
-            if (state.questions.every(q => q.solved)) setTimeout(() => switchScreen('win'), 1000);
+            if (state.questions.every(q => q.solved)) state.winTimer = setTimeout(() => switchScreen('win'), 1000);
         }
 
         init();
