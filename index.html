@@ -121,25 +121,55 @@
         /* 3. 桌機/平板模式 (> 500px) */
         /* 只有當寬度大於 500px 且 高度也大於 500px (即不是手機橫向) 時，才啟用固定版面 */
         @media (min-width: 500px) and (min-height: 500px) {
+            /* 樹寬跟著螢幕放大：最小 280px（原本的大小），最大 640px；
+               寬度要留給兩側答案球，高度要留給上方標籤和頁尾 */
+            :root {
+                --screen-h: 100vh;
+                --tree-w: clamp(280px, min((100vw - 4rem) * 0.77, (var(--screen-h) - 210px) / 1.2), 640px);
+                --ball: calc(var(--tree-w) / 7); /* 原本 280px 的樹配 40px 的球 */
+            }
+            @supports (height: 100dvh) {
+                :root { --screen-h: 100dvh; }
+            }
             .game-container {
-                height: 480px; 
+                height: auto;
                 flex: none;
+                max-width: calc(var(--tree-w) + 2 * var(--ball) + 4rem) !important;
             }
             .game-main-area {
-                height: 420px;
+                height: calc(var(--tree-w) * 1.2 + 1.5rem);
                 flex: none;
             }
             .tree-container-wrapper {
-                width: 280px;
-                height: 336px;
+                width: var(--tree-w);
+                height: calc(var(--tree-w) * 1.2);
                 aspect-ratio: unset;
                 max-height: unset;
                 max-width: unset;
             }
+            .side-tray {
+                width: calc(var(--ball) + 1rem) !important;
+                gap: calc(var(--ball) * 0.2) !important;
+            }
             .tray-item {
-                width: 2.5rem !important;
-                height: 2.5rem !important;
-                font-size: 1rem !important;
+                width: var(--ball) !important;
+                height: var(--ball) !important;
+                font-size: calc(var(--ball) * 0.4) !important;
+            }
+            .zone-ball {
+                width: var(--ball) !important;
+                height: var(--ball) !important;
+            }
+            .zone-label { font-size: calc(var(--ball) * 0.3) !important; }
+            .zone-ans { font-size: calc(var(--ball) * 0.4) !important; }
+            .zone-ball svg {
+                width: calc(var(--ball) * 0.3) !important;
+                height: calc(var(--ball) * 0.3) !important;
+            }
+            /* 拖曳中的球 */
+            :root {
+                --ghost-size: calc(var(--ball) * 1.1);
+                --ghost-font: calc(var(--ball) * 0.4);
             }
         }
 
@@ -367,51 +397,112 @@
             { x: 18, y: 81 }, { x: 39, y: 81 }, { x: 61, y: 81 }, { x: 82, y: 81 }
         ];
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        // --- 背景音樂：Jingle Bells 副歌 ---
+        // 用音訊時鐘排程（不是每個音各用一個 setTimeout），節奏才會穩
+        const BEAT = 0.3; // 一拍幾秒
+        const NOTE = {
+            C3: 130.81, D3: 146.83, F3: 174.61, G3: 196.00, A3: 220.00,
+            C4: 261.63, D4: 293.66,
+            C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99
+        };
+        // 主旋律：[音, 拍數]，null 是休息
+        const melodyBeats = [
+            ['E5',1],['E5',1],['E5',2],  ['E5',1],['E5',1],['E5',2],
+            ['E5',1],['G5',1],['C5',1],['D5',1],  ['E5',4],
+            ['F5',1],['F5',1],['F5',1],['F5',1],  ['F5',1],['E5',1],['E5',1],['E5',0.5],['E5',0.5],
+            ['E5',1],['D5',1],['D5',1],['E5',1],  ['D5',2],['G5',2],
+            ['E5',1],['E5',1],['E5',2],  ['E5',1],['E5',1],['E5',2],
+            ['E5',1],['G5',1],['C5',1],['D5',1],  ['E5',4],
+            ['F5',1],['F5',1],['F5',1],['F5',1],  ['F5',1],['E5',1],['E5',1],['E5',0.5],['E5',0.5],
+            ['G5',1],['G5',1],['F5',1],['D5',1],  ['C5',4],
+            [null,4]
+        ];
+        // 低音：每小節第 1、3 拍各一個音（根音、五度音）
+        const bassBars = [
+            ['C3','G3'],['C3','G3'],['C3','G3'],['C3','G3'],['F3','C4'],['C3','G3'],['D3','A3'],['G3','D4'],
+            ['C3','G3'],['C3','G3'],['C3','G3'],['C3','G3'],['F3','C4'],['C3','G3'],['G3','D4'],['C3','G3'],
+            []
+        ];
+        const songEvents = [];
+        let songBeats = 0;
+        melodyBeats.forEach(([n, beats]) => {
+            if (n) songEvents.push({ at: songBeats, f: NOTE[n], len: Math.min(beats * BEAT * 1.8, 1.4), vol: 0.045, bright: true });
+            songBeats += beats;
+        });
+        bassBars.forEach((bar, i) => bar.forEach((n, k) => {
+            songEvents.push({ at: i * 4 + k * 2, f: NOTE[n], len: 2 * BEAT * 1.2, vol: 0.03, bright: false });
+        }));
+        songEvents.sort((a, b) => a.at - b.at);
+
+        let musicBus = null;      // 音樂的總音量，關掉時用它淡出
         let bgmInterval = null;
         let bgmNoteIndex = 0;
-        const melody = [
-            {f: 659, d: 200}, {f: 0, d: 50}, {f: 659, d: 200}, {f: 0, d: 50}, {f: 659, d: 400}, {f: 0, d: 50},
-            {f: 659, d: 200}, {f: 0, d: 50}, {f: 659, d: 200}, {f: 0, d: 50}, {f: 659, d: 400}, {f: 0, d: 50},
-            {f: 659, d: 200}, {f: 0, d: 50}, {f: 784, d: 200}, {f: 0, d: 50}, {f: 523, d: 200}, {f: 0, d: 50}, {f: 587, d: 200}, {f: 0, d: 50}, {f: 659, d: 800}, {f: 0, d: 100},
-            {f: 698, d: 200}, {f: 0, d: 50}, {f: 698, d: 200}, {f: 0, d: 50}, {f: 698, d: 200}, {f: 0, d: 50}, {f: 698, d: 200}, {f: 0, d: 50},
-            {f: 698, d: 200}, {f: 0, d: 50}, {f: 659, d: 200}, {f: 0, d: 50}, {f: 659, d: 200}, {f: 0, d: 50}, {f: 659, d: 200}, {f: 0, d: 50},
-            {f: 659, d: 200}, {f: 0, d: 50}, {f: 587, d: 200}, {f: 0, d: 50}, {f: 587, d: 200}, {f: 0, d: 50}, {f: 659, d: 200}, {f: 0, d: 50}, {f: 587, d: 400}, {f: 0, d: 50}, {f: 784, d: 400}, {f: 0, d: 400}
-        ];
+        let loopStartTime = 0;
 
-        function playTone(freq, duration) {
-            if (!state.soundEnabled || freq === 0) return;
-            const osc = audioCtx.createOscillator();
+        // 像音樂盒的柔和音色：輕輕起音、自然變小聲，不會有「喀」一聲
+        function playBell(ev, t) {
             const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(ev.vol, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + ev.len);
+            gain.connect(musicBus);
+            const osc = audioCtx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.value = ev.f;
             osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.type = 'triangle';
-            osc.frequency.value = freq;
-            gain.gain.value = 0.03; 
-            gain.gain.linearRampToValueAtTime(0.03, audioCtx.currentTime + 0.05);
-            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration/1000);
-            osc.start();
-            osc.stop(audioCtx.currentTime + duration/1000);
+            osc.start(t);
+            osc.stop(t + ev.len + 0.05);
+            if (ev.bright) { // 加一點高八度的泛音，聲音比較亮
+                const g2 = audioCtx.createGain();
+                g2.gain.value = 0.25;
+                const osc2 = audioCtx.createOscillator();
+                osc2.type = 'sine';
+                osc2.frequency.value = ev.f * 2;
+                osc2.connect(g2);
+                g2.connect(gain);
+                osc2.start(t);
+                osc2.stop(t + ev.len + 0.05);
+            }
         }
 
-        function playNextNote() {
-            if (!state.musicPlaying || !state.soundEnabled) return;
-            const note = melody[bgmNoteIndex];
-            playTone(note.f, note.d);
-            bgmNoteIndex = (bgmNoteIndex + 1) % melody.length;
-            bgmInterval = setTimeout(playNextNote, note.d);
+        // 每 50ms 檢查一次，把接下來 0.2 秒內的音先排好
+        function scheduleMusic() {
+            if (!state.musicPlaying || !musicBus) return;
+            const horizon = audioCtx.currentTime + 0.2;
+            while (true) {
+                const ev = songEvents[bgmNoteIndex];
+                const t = loopStartTime + ev.at * BEAT;
+                if (t > horizon) break;
+                if (t >= audioCtx.currentTime - 0.05) playBell(ev, Math.max(t, audioCtx.currentTime));
+                bgmNoteIndex++;
+                if (bgmNoteIndex >= songEvents.length) {
+                    bgmNoteIndex = 0;
+                    loopStartTime += songBeats * BEAT;
+                }
+            }
         }
 
         function startMusic() {
             if (state.musicPlaying) return;
             if (audioCtx.state === 'suspended') audioCtx.resume();
             state.musicPlaying = true;
+            musicBus = audioCtx.createGain();
+            musicBus.connect(audioCtx.destination);
             bgmNoteIndex = 0;
-            playNextNote();
+            loopStartTime = audioCtx.currentTime + 0.1;
+            scheduleMusic();
+            bgmInterval = setInterval(scheduleMusic, 50);
         }
 
         function stopMusic() {
             state.musicPlaying = false;
-            clearTimeout(bgmInterval);
+            clearInterval(bgmInterval);
+            if (musicBus) { // 已經排好的音快速淡出
+                const bus = musicBus;
+                bus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
+                setTimeout(() => bus.disconnect(), 400);
+                musicBus = null;
+            }
         }
 
         // 切到別的 App / 分頁時暫停音樂，回來再繼續
@@ -674,26 +765,27 @@
                         if (!used.has(`${i}-${j}`)) remainingPool.push({n1: i, n2: j});
                     }
                 }
-                remainingPool.sort(() => Math.random() - 0.5);
+                shuffle(remainingPool);
                 selectedQuestions.push(...remainingPool.slice(0, 2));
-                selectedQuestions.sort(() => Math.random() - 0.5);
+                shuffle(selectedQuestions);
             } else {
                 let pool = [];
                 for(let i=1; i<=10; i++) pool.push({n1:level, n2:i});
-                pool.sort(() => Math.random() - 0.5);
+                shuffle(pool);
                 selectedQuestions = pool.slice(0, 10);
             }
-            const positions = [...optimalPositions].sort(() => Math.random() - 0.5);
+            const positions = shuffle([...optimalPositions]);
             state.questions = selectedQuestions.map((q, idx) => ({
                 id: `q-${idx}`, n1: q.n1, n2: q.n2, sym: q.sym || '×', ans: q.sym ? q.ans : q.n1 * q.n2,
                 solved: false, x: positions[idx].x, y: positions[idx].y, solvedColorObj: null 
             }));
             let colorAssignments = [];
             colorPalette.forEach(c => { colorAssignments.push(c); colorAssignments.push(c); });
-            colorAssignments.sort(() => Math.random() - 0.5);
+            shuffle(colorAssignments);
             state.answers = state.questions.map((q, idx) => ({
                 id: `a-${q.id}`, val: q.ans, matched: false, colorObj: colorAssignments[idx]
-            })).sort(() => Math.random() - 0.5);
+            }));
+            shuffle(state.answers);
             renderLevel();
             switchScreen('game');
         }
@@ -716,9 +808,9 @@
         function updateZoneVisuals(zoneElement, questionData) {
             const isSolved = questionData.solved;
             zoneElement.className = `absolute transform -translate-x-1/2 -translate-y-1/2 transition-all duration-500 ${isSolved ? 'scale-100 z-10' : 'scale-100 z-0'}`;
-            const baseClasses = "w-10 h-10 md:w-10 md:h-10 rounded-full flex items-center justify-center transition-colors duration-500 relative";
+            const baseClasses = "zone-ball w-10 h-10 md:w-10 md:h-10 rounded-full flex items-center justify-center transition-colors duration-500 relative";
             let solvedClasses = "bg-slate-800/80"; 
-            let content = `<span class="text-xs font-bold text-white whitespace-nowrap">${questionData.n1}${questionData.sym}${questionData.n2}</span>`;
+            let content = `<span class="zone-label text-xs font-bold text-white whitespace-nowrap">${questionData.n1}${questionData.sym}${questionData.n2}</span>`;
             if (isSolved) {
                 if (questionData.solvedColorObj) {
                     solvedClasses = `text-white ${questionData.solvedColorObj.lit}`;
@@ -728,7 +820,7 @@
                 content = `
                     <div class="absolute top-1 left-2 w-1.5 h-1 bg-white/40 rounded-full blur-[1px]"></div>
                     <div class="text-center animate-bounce-short relative flex items-center justify-center w-full h-full">
-                        <span class="text-sm min-[500px]:text-base font-bold text-white leading-none drop-shadow-md">${questionData.ans}</span>
+                        <span class="zone-ans text-sm min-[500px]:text-base font-bold text-white leading-none drop-shadow-md">${questionData.ans}</span>
                         <svg class="absolute -top-1 -right-1 text-white w-3 h-3 animate-spin-slow" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg>
                     </div>`;
             }
@@ -785,8 +877,8 @@
             const ghost = document.createElement('div');
             ghost.className = `fixed rounded-full flex items-center justify-center text-white font-bold border-2 ${data.colorObj.bg} shadow-lg`;
             ghost.style.left = clientX + 'px'; ghost.style.top = clientY + 'px';
-            ghost.style.width = '2.75rem'; ghost.style.height = '2.75rem';
-            ghost.style.fontSize = '1rem'; ghost.style.transform = 'translate(-50%, -50%)';
+            ghost.style.width = 'var(--ghost-size, 2.75rem)'; ghost.style.height = 'var(--ghost-size, 2.75rem)';
+            ghost.style.fontSize = 'var(--ghost-font, 1rem)'; ghost.style.transform = 'translate(-50%, -50%)';
             ghost.style.pointerEvents = 'none'; ghost.style.zIndex = '9999';
             ghost.innerHTML = `<span>${data.val}</span>`;
             document.body.appendChild(ghost);
