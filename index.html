@@ -606,53 +606,39 @@
             state.mode = mode;
             document.getElementById('tab-mul').setAttribute('aria-pressed', mode === 'mul');
             document.getElementById('tab-addsub').setAttribute('aria-pressed', mode === 'addsub');
-            document.getElementById('menu-subtitle').innerText = mode === 'mul' ? '選擇乘法表' : '選擇難度';
+            document.getElementById('menu-subtitle').innerText = mode === 'mul' ? '選擇乘法表' : '18 以內加減法';
             if (mode === 'mul') createMenu(); else createAddSubMenu();
         }
 
-        // --- 加減法：四個難度 ---
-        // test(a, b) 決定這組數字屬不屬於這個難度；減法是 a − b
+        // --- 加減法：18 以內，分「不進位」和「進位」兩關，每關加減混合 ---
+        // add(a, b) / sub(a, b) 決定這組數字屬不屬於這一關；減法是 a − b
         const addSubTiers = [
-            { label: ['10 以內'], name: '10 以內', min: 1, max: 10,
-              add: (a, b) => a + b <= 10,
-              sub: (a, b) => a > b },
-            { label: ['20 以內', '進／退位'], name: '20 以內', min: 2, max: 18,
+            { name: '不進位・不退位', example: '例：5+3、17−4', min: 1, max: 18,
+              // 十以內（含湊十，如 3+7）＋ 十幾加一位數不進位（如 12+5）
+              add: (a, b) => a + b <= 10 || (a + b <= 18 && a % 10 + b % 10 < 10),
+              // 十以內（含 10−3）＋ 十幾減一位數不退位（如 17−4）
+              sub: (a, b) => a > b && b <= 9 && (a <= 10 || a % 10 >= b) },
+            { name: '進位・退位', example: '例：8+7、15−8', min: 2, max: 18,
               add: (a, b) => a <= 9 && b <= 9 && a + b > 10,
-              sub: (a, b) => a > 10 && b <= 9 && a % 10 < b },
-            { label: ['兩位數', '不進退位'], name: '兩位數不進退位', min: 11, max: 99,
-              add: (a, b) => a % 10 + b % 10 < 10 && a + b < 100,
-              sub: (a, b) => a > b && a % 10 >= b % 10 },
-            { label: ['兩位數', '進／退位'], name: '兩位數進退位', min: 11, max: 99,
-              add: (a, b) => a % 10 + b % 10 >= 10 && a + b <= 100,
-              sub: (a, b) => a > b && a % 10 < b % 10 }
-        ];
-        const addSubOps = [
-            { key: 'add', label: '加法' }, { key: 'sub', label: '減法' }, { key: 'both', label: '混合' }
+              sub: (a, b) => a > 10 && b <= 9 && a % 10 < b }
         ];
 
         function createAddSubMenu() {
             const grid = document.getElementById('level-grid');
             grid.innerHTML = '';
-            grid.style.gridTemplateColumns = 'auto 1fr 1fr 1fr';
+            grid.style.gridTemplateColumns = '1fr';
             addSubTiers.forEach((tier, tierIdx) => {
-                const label = document.createElement('div');
-                label.className = "flex flex-col justify-center text-sm font-bold text-slate-200 leading-tight whitespace-nowrap";
-                label.innerHTML = tier.label.map(t => `<span>${t}</span>`).join('');
-                grid.appendChild(label);
-                addSubOps.forEach(op => {
-                    const btn = document.createElement('button');
-                    btn.className = "bg-red-600 hover:bg-red-500 active:scale-95 transition-all text-white font-bold py-3 px-1 rounded-xl shadow-lg text-lg border-b-4 border-red-800 whitespace-nowrap";
-                    btn.innerText = op.label;
-                    btn.setAttribute('aria-label', tier.name + op.label);
-                    btn.onclick = () => startGame({ tier: tierIdx, op: op.key });
-                    grid.appendChild(btn);
-                });
+                const btn = document.createElement('button');
+                btn.className = "bg-red-600 hover:bg-red-500 active:scale-95 transition-all text-white font-bold py-3 px-4 rounded-xl shadow-lg border-b-4 border-red-800 flex flex-col items-center leading-tight";
+                btn.innerHTML = `<span class="text-xl">${tier.name}</span><span class="text-sm font-normal text-red-100 mt-1">${tier.example}</span>`;
+                btn.setAttribute('aria-label', tier.name);
+                btn.onclick = () => startGame({ tier: tierIdx });
+                grid.appendChild(btn);
             });
             const mixBtn = document.createElement('button');
             mixBtn.className = "bg-green-600 hover:bg-green-500 active:scale-95 transition-all text-white font-bold py-3 px-4 rounded-xl shadow-lg text-xl border-b-4 border-green-800 flex items-center justify-center gap-2 mt-2";
-            mixBtn.style.gridColumn = '1 / -1';
             mixBtn.innerHTML = `綜合挑戰`;
-            mixBtn.onclick = () => startGame({ tier: 'all', op: 'both' });
+            mixBtn.onclick = () => startGame({ tier: 'all' });
             grid.appendChild(mixBtn);
         }
 
@@ -715,13 +701,10 @@
         function pickAddSubQuestions(level) {
             // plan：要出哪些題，每一項是 [難度, 加或減]
             const plan = [];
-            if (level.tier === 'all') {
-                addSubTiers.forEach((_, i) => plan.push([i, 'add'], [i, 'sub']));
-                ['add', 'sub'].forEach(op => plan.push([Math.floor(Math.random() * addSubTiers.length), op]));
-            } else {
-                for (let i = 0; i < 10; i++) {
-                    plan.push([level.tier, level.op === 'both' ? (i % 2 ? 'sub' : 'add') : level.op]);
-                }
+            // 每關都是加法、減法各 5 題；綜合挑戰是兩關各 5 題
+            for (let i = 0; i < 10; i++) {
+                const tierIdx = level.tier === 'all' ? (i < 5 ? 0 : 1) : level.tier;
+                plan.push([tierIdx, i % 2 ? 'sub' : 'add']);
             }
             const pools = {};
             const usedPairs = new Set();
@@ -743,7 +726,7 @@
             if (level === 'mixed') return '綜合挑戰';
             if (typeof level === 'number') return level + ' 的乘法表';
             if (level.tier === 'all') return '加減法綜合挑戰';
-            return addSubTiers[level.tier].name + '・' + addSubOps.find(o => o.key === level.op).label;
+            return addSubTiers[level.tier].name;
         }
 
         function startGame(level) {
