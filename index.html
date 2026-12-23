@@ -180,6 +180,51 @@
             }
         }
 
+        /* 平板直式：答案球往樹靠，離開螢幕邊緣（樹上半部兩側本來就是空的），才不會滑到視窗外 */
+        @media (min-width: 500px) and (min-height: 500px) and (orientation: portrait) {
+            #tray-left { transform: translateX(calc(var(--tree-w) * 0.13)); }
+            #tray-right { transform: translateX(calc(var(--tree-w) * -0.13)); }
+            /* 答案欄的空白處不要擋到樹上的題目 */
+            .side-tray { pointer-events: none; }
+            .tray-item:not(.pointer-events-none) { pointer-events: auto; }
+        }
+
+        /* 手機直式：樹可以延伸到答案球下方（樹上半部窄，兩側是空的），樹和球一起放大 */
+        @media (max-width: 499.98px) {
+            :root {
+                --screen-h: 100vh;
+                --tree-w: min(88vw, (var(--screen-h) - 160px) / 1.2);
+                --ball: calc(var(--tree-w) / 7);
+                --ghost-size: calc(var(--ball) * 1.1);
+                --ghost-font: calc(var(--ball) * 0.4);
+            }
+            @supports (height: 100dvh) {
+                :root { --screen-h: 100dvh; }
+            }
+            .tree-container-wrapper {
+                width: var(--tree-w);
+                max-width: none;
+                max-height: none;
+                flex-shrink: 0;
+            }
+            .side-tray {
+                width: calc(var(--ball) + 1rem) !important;
+                pointer-events: none; /* 答案欄的空白處不要擋到樹上的題目 */
+            }
+            .tray-item:not(.pointer-events-none) { pointer-events: auto; }
+            .tray-item {
+                width: var(--ball) !important;
+                height: var(--ball) !important;
+                font-size: calc(var(--ball) * 0.4) !important;
+            }
+            .zone-ball {
+                width: var(--ball) !important;
+                height: var(--ball) !important;
+            }
+            .zone-label { font-size: calc(var(--ball) * 0.3) !important; }
+            .zone-ans { font-size: calc(var(--ball) * 0.38) !important; }
+        }
+
         /* ★★★ 強制轉向邏輯 ★★★ */
         /* 當裝置處於橫向 (landscape) 且 高度小於 500px (代表是手機橫拿，不是平板或桌機) */
         @media screen and (orientation: landscape) and (max-height: 500px) {
